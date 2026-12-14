@@ -83,7 +83,7 @@ def richardson_error(I_h, I_2h, order):
     return abs(I_2h - I_h) / (2**order - 1)
 
 
-# %% 3. Теплоємність за повною формулою Дебая та її похідна за Θ
+# %% 3. Теплоємність за повною формулою Дебая
 def debye_integral(xm, method="simpson", n=None):
     """I(xm) = ∫_0^xm f(x) dx. Верхня межа обрізається на x=60: f(60) ~ 1e-20."""
     xm = min(xm, 60.0)
@@ -99,53 +99,7 @@ def cv_debye(T, theta, method="simpson", n=None):
     return 9.0 * R * (T / theta) ** 3 * debye_integral(theta / T, method, n)
 
 
-def dcv_dtheta(T, theta, method="simpson", n=None):
-    """Аналітична похідна ∂C_V/∂Θ = -3 C_V/Θ + 9R (T/Θ)³ f(Θ/T)/T (потрібна для методу Ньютона)."""
-    C = cv_debye(T, theta, method, n)
-    return -3.0 * C / theta + 9.0 * R * (T / theta) ** 3 * float(debye_f(theta / T)) / T
-
-
-# %% 4. Метод Ньютона для Θ_D(T): C_Debye(T, Θ) = C_exp
-def newton(g, dg, x0, tol=1e-10, itmax=50):
-    """Метод Ньютона–Рафсона x_{k+1} = x_k - g(x_k)/g'(x_k), [NR, ф. (9.4.4), с. 364; rtnewt, с. 365–366],
-    [Py, ф. (2.3.1), с. 20; лістинг 4, с. 22]. Повертає корінь і історію ітерацій."""
-    x, hist = x0, [x0]
-    for _ in range(itmax):
-        d = dg(x)
-        if abs(d) < 1e-14:
-            raise ValueError("g'(x) ~ 0: метод Ньютона не застосовний")
-        dx = g(x) / d
-        x -= dx
-        hist.append(x)
-        if abs(dx) < tol:
-            break
-    return x, hist
-
-
-def bisect(g, a, b, tol=1e-10):
-    """Бісекція [Py, §2.2, с. 18–20] — контроль для методу Ньютона."""
-    fa = g(a)
-    n = 0
-    while b - a > tol:
-        m = 0.5 * (a + b)
-        fm = g(m)
-        n += 1
-        if fa * fm <= 0:
-            b = m
-        else:
-            a, fa = m, fm
-    return 0.5 * (a + b), n
-
-
-def theta_from_point(T, C, method="simpson"):
-    """Θ_D(T) за однією точкою (T, C). Початкове наближення — з закону T³: Θ0 = T (K3/C)^{1/3}."""
-    g = lambda th: cv_debye(T, th, method) - C
-    dg = lambda th: dcv_dtheta(T, th, method)
-    th0 = T * (K3 / C) ** (1 / 3)
-    return newton(g, dg, th0)
-
-
-# %% 5. Метод найменших квадратів: нормальні рівняння [NR, §15.4, с. 671–673], [Py, §4.4, с. 52–55]
+# %% 4. Метод найменших квадратів: нормальні рівняння [NR, §15.4, с. 671–673], [Py, §4.4, с. 52–55]
 def lsq_B(T, C):
     """C/T = B T²: B = Σ x y / Σ x², ΔB = sqrt(Σ (y - B x)² / ((N-1) Σ x²))."""
     x, y = T**2, C / T
