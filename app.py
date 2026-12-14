@@ -56,13 +56,12 @@ def page_about(T, C, src):
     st.title("Чисельне моделювання теплоємності кріокристалу неону")
     st.markdown("""
 Інтерактивна версія чисельної частини курсової. Усі методи (трапеції, Сімпсон, Гаус–Лежандр, МНК) написані вручну у файлі `ne_numerics.py`;
-SciPy використовується лише для перевірки. Джерела алгоритмів: [NR] Press W. H. et al., *Numerical Recipes in C*, 2nd ed. (§4.1–4.2, 4.5, 15.4);
-[Py] Березовський В. В. та ін., *Чисельні методи з прикладами реалізації мовою Python* (Умань, 2023).
+SciPy використовується лише для перевірки.
 
-| Розділ | Що рахується | Розділ курсової |
-|---|---|---|
-| 1 | $B$ у $C/T=BT^2$ чотирма способами та порівняння з Origin | 2.2.3, 3.1 |
-| 2 | Інтеграл Дебая: трапеції, Сімпсон, Гаус–Лежандр | 2.2.1 |
+| Розділ | Що рахується |
+|---|---|
+| 1 | $B$ у $C/T=BT^2$ чотирма способами та порівняння з Origin |
+| 2 | Інтеграл Дебая: трапеції, Сімпсон, Гаус–Лежандр |
 """)
     st.write(f"Зараз: **{src}**, {len(T)} точок, T = {T.min():g}…{T.max():g} К.")
     fig, ax = plt.subplots(figsize=(5.5, 3))
@@ -75,7 +74,7 @@ SciPy використовується лише для перевірки. Дж�
 def page_lsq(T, C, src):
     st.header("1. МНК: коефіцієнт $B$ в Origin і Python")
     st.latex(r"\frac{C}{T}=BT^2,\quad B=\frac{\sum x_iy_i}{\sum x_i^2},\quad \Delta B=\sqrt{\frac{\sum(y_i-Bx_i)^2}{(N-1)\sum x_i^2}},\quad \Theta=\left(\frac{1943{,}8}{B}\right)^{1/3}")
-    st.caption("Формули: [NR, §15.4, с. 671–673], [Py, §4.4, с. 52–55]. x = T², y = C/T, вільний член = 0, без ваг.")
+    st.caption("x = T², y = C/T, вільний член = 0, без ваг.")
     tmax2 = st.select_slider("Верхня межа інтервалу T², К²", sorted(ORIGIN), value=64)
     m = T**2 <= tmax2 + 1e-9
     t, c = T[m], C[m]
@@ -86,7 +85,7 @@ def page_lsq(T, C, src):
     B2, dB2 = nn.lsq_normal_equations(t, c)
     B3 = np.linalg.lstsq((t**2).reshape(-1, 1), c / t, rcond=None)[0][0]
     p, cov = curve_fit(lambda x, B: B * x, t**2, c / t, p0=[0.005])
-    st.dataframe({"Спосіб": ["пряма формула", "нормальні рівняння [NR 15.4]", "numpy.linalg.lstsq", "scipy curve_fit"], "B": [B1, B2, B3, p[0]],
+    st.dataframe({"Спосіб": ["пряма формула", "нормальні рівняння", "numpy.linalg.lstsq", "scipy curve_fit"], "B": [B1, B2, B3, p[0]],
                   "ΔB": [dB1, dB2, np.nan, float(np.sqrt(cov[0, 0]))]})
     cc = st.columns(4)
     cc[0].metric("N точок", int(m.sum()))
@@ -116,7 +115,7 @@ def page_lsq(T, C, src):
 def page_int(T, C, src):
     st.header("2. Інтеграл Дебая: три способи інтегрування")
     st.latex(r"C_V=9R\left(\frac{T}{\Theta}\right)^3\int_0^{\Theta/T}\frac{x^4e^x}{(e^x-1)^2}\,dx")
-    st.caption("Трапеції: [NR, с. 133, (4.1.11)]; Сімпсон: [NR, с. 134, (4.1.13)], [Py, с. 68]; Гаус–Лежандр: [NR, с. 147–152, gauleg]. Еталон: scipy.integrate.quad.")
+    st.caption("Методи: трапеції, Сімпсон, Гаус–Лежандр. Еталон: scipy.integrate.quad.")
     xm = st.slider("Верхня межа x_m = Θ/T", 2.0, 75.0, 15.0, 0.5)
     ref = quad(lambda x: float(nn.debye_f(x)), 0, xm, epsabs=1e-14, epsrel=1e-14, limit=500)[0]
     rows = []
@@ -135,7 +134,7 @@ def page_int(T, C, src):
     n = st.select_slider("Крок для оцінки Рунге: n", [16, 32, 64, 128, 256], value=64)
     for nme, f_, o in (("трапеції", nn.trapezoid, 2), ("Сімпсон", nn.simpson, 4)):
         Ih, I2h = f_(nn.debye_f, 0, xm, 2 * n), f_(nn.debye_f, 0, xm, n)
-        st.write(f"{nme}: фактична похибка {abs(Ih-ref):.2e}; оцінка за Рунге |I₂ₕ−Iₕ|/{2**o-1} = {nn.richardson_error(Ih, I2h, o):.2e}  [Py, (5.2.7), (5.2.14)]")
+        st.write(f"{nme}: фактична похибка {abs(Ih-ref):.2e}; оцінка за Рунге |I₂ₕ−Iₕ|/{2**o-1} = {nn.richardson_error(Ih, I2h, o):.2e}")
 
 
 def main():
