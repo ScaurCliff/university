@@ -15,7 +15,7 @@ plt.rcParams.update({"font.size": 10, "figure.dpi": 110})
 ORIGIN = {144: (0.00466, 1.74e-4, 3.74), 100: (0.00513, 8.68e-5, 1.69), 81: (0.00531, 6.20e-5, 1.17), 64: (0.00540, 6.87e-5, 1.27),
           49: (0.00539, 1.01e-4, 1.88), 36: (0.00524, 1.30e-4, 2.48), 25: (0.00497, 1.33e-4, 2.68), 16: (0.00465, 1.01e-4, 2.16),
           9: (0.00408, 1.98e-5, 0.48), 4: (0.00422, 1.41e-5, 0.33)}
-SECTIONS = ["Про застосунок", "1. МНК: B в Origin і Python", "2. Інтеграл Дебая: три способи", "3. Метод Ньютона: Θ_D(T)", "4. Перевірка на синтетичних даних"]
+SECTIONS = ["Про застосунок", "1. МНК: B в Origin і Python", "2. Інтеграл Дебая: три способи"]
 
 
 def show(fig):
@@ -55,16 +55,14 @@ def get_data():
 def page_about(T, C, src):
     st.title("Чисельне моделювання теплоємності кріокристалу неону")
     st.markdown("""
-Інтерактивна версія чисельної частини курсової. Усі методи (трапеції, Сімпсон, Гаус–Лежандр, Ньютон, бісекція, МНК) написані вручну у файлі `ne_numerics.py`;
-SciPy використовується лише для перевірки. Джерела алгоритмів: [NR] Press W. H. et al., *Numerical Recipes in C*, 2nd ed. (§4.1–4.2, 4.5, 9.4, 15.4);
+Інтерактивна версія чисельної частини курсової. Усі методи (трапеції, Сімпсон, Гаус–Лежандр, МНК) написані вручну у файлі `ne_numerics.py`;
+SciPy використовується лише для перевірки. Джерела алгоритмів: [NR] Press W. H. et al., *Numerical Recipes in C*, 2nd ed. (§4.1–4.2, 4.5, 15.4);
 [Py] Березовський В. В. та ін., *Чисельні методи з прикладами реалізації мовою Python* (Умань, 2023).
 
 | Розділ | Що рахується | Розділ курсової |
 |---|---|---|
 | 1 | $B$ у $C/T=BT^2$ чотирма способами та порівняння з Origin | 2.2.3, 3.1 |
 | 2 | Інтеграл Дебая: трапеції, Сімпсон, Гаус–Лежандр | 2.2.1 |
-| 3 | $\\Theta_D(T)$ за точками: метод Ньютона з аналітичною похідною | 2.2.2 |
-| 4 | Перевірка на синтетичних даних з відомою відповіддю | 2.3 |
 """)
     st.write(f"Зараз: **{src}**, {len(T)} точок, T = {T.min():g}…{T.max():g} К.")
     fig, ax = plt.subplots(figsize=(5.5, 3))
@@ -140,71 +138,11 @@ def page_int(T, C, src):
         st.write(f"{nme}: фактична похибка {abs(Ih-ref):.2e}; оцінка за Рунге |I₂ₕ−Iₕ|/{2**o-1} = {nn.richardson_error(Ih, I2h, o):.2e}  [Py, (5.2.7), (5.2.14)]")
 
 
-def page_newton(T, C, src):
-    st.header("3. Метод Ньютона: $\\Theta_D(T)$ за точками")
-    st.latex(r"g(\Theta)=C_V(T,\Theta)-C_{exp}=0,\quad \Theta_{k+1}=\Theta_k-\frac{g(\Theta_k)}{g'(\Theta_k)},\quad \frac{\partial C_V}{\partial\Theta}=-\frac{3C_V}{\Theta}+\frac{9R}{T}\left(\frac{T}{\Theta}\right)^3 f\!\left(\frac{\Theta}{T}\right)")
-    st.caption("[NR, §9.4, с. 362–366: метод Ньютона–Рафсона, rtnewt; аналітична похідна]; [Py, §2.3, с. 20–22]. Контроль — бісекція [Py, §2.2].")
-    i = st.slider("Номер точки", 0, len(T) - 1, min(len(T) - 1, 4))
-    th, h = nn.theta_from_point(T[i], C[i])
-    g = lambda x: nn.cv_debye(T[i], x) - C[i]
-    tb, nb = nn.bisect(g, 10.0, 400.0, 1e-10)
-    cc = st.columns(4)
-    cc[0].metric("T, К", f"{T[i]:g}")
-    cc[1].metric("Θ (Ньютон)", f"{th:.6f}", f"{len(h)-1} ітер.")
-    cc[2].metric("Θ (бісекція)", f"{tb:.6f}", f"{nb} ітер.")
-    cc[3].metric("Θ з закону T³", f"{h[0]:.3f}")
-    st.dataframe({"k": list(range(len(h))), "Θ_k": h, "g(Θ_k)": [g(x) for x in h], "|Θ_k − Θ*|": [abs(x - th) for x in h]})
-    rows = []
-    for t, c in zip(T, C):
-        r, hh = nn.theta_from_point(t, c)
-        rows.append((t, r, len(hh) - 1))
-    a = np.array(rows)
-    fig, ax = plt.subplots(figsize=(7, 3.6))
-    ax.plot(a[:, 0], a[:, 1], "o-", ms=4)
-    ax.set_xlabel("T, К")
-    ax.set_ylabel("Θ_D(T), К")
-    ax.set_title("Температура Дебая за точками")
-    show(fig)
-    st.write(f"Мінімум Θ_D = {a[:,1].min():.2f} К при T = {a[a[:,1].argmin(),0]:g} К; середня кількість ітерацій Ньютона {a[:,2].mean():.1f}.")
-    st.dataframe({"T, К": a[:, 0], "Θ_D, К": a[:, 1], "ітерацій": a[:, 2].astype(int)})
-
-
-def page_syn(T, C, src):
-    st.header("4. Перевірка на синтетичних даних")
-    st.caption("Дані моделі Дебая з відомим Θ у тих самих точках T; код має відновити Θ і показати, що для чистого Дебая B зі зростанням інтервалу спадає.")
-    c = st.columns(3)
-    th_true = c[0].slider("Θ (істинне), К", 40.0, 120.0, 77.0, 0.5)
-    noise = c[1].slider("Шум, %", 0.0, 3.0, 0.5, 0.1)
-    seed = c[2].number_input("Seed", 0, 1000, 7)
-    Cs = np.array([nn.cv_debye(t, th_true) for t in T])
-    rng = np.random.default_rng(int(seed))
-    Cn = Cs * (1 + noise / 100 * rng.standard_normal(len(T)))
-    ths = [nn.theta_from_point(t, cc)[0] for t, cc in zip(T, Cn)]
-    st.write(f"Θ_D за точками (метод Ньютона): середнє {np.mean(ths):.3f} ± {np.std(ths):.3f} К (істинне {th_true}).")
-    ks = sorted(ORIGIN)
-    rows = []
-    for k in ks:
-        m = T**2 <= k + 1e-9
-        if m.sum() >= 2:
-            rows.append((k, int(m.sum()), nn.lsq_B(T[m], Cs[m])[0], nn.theta_from_B(nn.lsq_B(T[m], Cs[m])[0]), nn.lsq_B(T[m], Cn[m])[0]))
-    a = np.array(rows)
-    st.dataframe({"T²_max": a[:, 0].astype(int), "N": a[:, 1].astype(int), "B (Дебай, без шуму)": a[:, 2], "Θ, К": a[:, 3], "B (з шумом)": a[:, 4]})
-    fig, ax = plt.subplots(figsize=(6.5, 3.6))
-    ax.plot(a[:, 0], a[:, 2] * 1e3, "^-.", label="модель Дебая")
-    ax.plot(a[:, 0], a[:, 4] * 1e3, "o", label="з шумом")
-    if src.startswith("Table II"):
-        ax.plot(ks, [nn.lsq_B(T[T**2 <= k + 1e-9], C[T**2 <= k + 1e-9])[0] * 1e3 for k in ks], "s-", label="експеримент")
-    ax.set_xlabel("верхня межа $T^2$, К²")
-    ax.set_ylabel("$B\\cdot10^3$")
-    ax.legend()
-    show(fig)
-
-
 def main():
     st.sidebar.title("Розділи")
     page = st.sidebar.radio("Розділ", SECTIONS, label_visibility="collapsed")
     T, C, src = get_data()
-    {SECTIONS[0]: page_about, SECTIONS[1]: page_lsq, SECTIONS[2]: page_int, SECTIONS[3]: page_newton, SECTIONS[4]: page_syn}[page](T, C, src)
+    {SECTIONS[0]: page_about, SECTIONS[1]: page_lsq, SECTIONS[2]: page_int}[page](T, C, src)
 
 
 main()
