@@ -1,5 +1,4 @@
-"""Веб-застосунок до курсової «Чисельне моделювання низькотемпературної теплоємності кріокристалу неону».
-Запуск: streamlit run app.py"""
+import re
 import numpy as np
 import streamlit as st
 import matplotlib
@@ -38,14 +37,16 @@ def get_data():
         if up is not None:
             rows = []
             for line in up.getvalue().decode("utf8", errors="ignore").splitlines():
-                tok = [t for t in line.replace(";", " ").replace(",", ".").split() if t]
+                tok = re.split(r"\s*;\s*|,?\s+", line.strip())
+                if len(tok) == 1:
+                    tok = tok[0].split(",")
                 try:
-                    rows.append((float(tok[0]), float(tok[1])))
+                    rows.append((float(tok[0].replace(",", ".")), float(tok[1].replace(",", "."))))
                 except (ValueError, IndexError):
                     pass
-            a = np.array(rows)
+            a = np.array(rows).reshape(-1, 2)
+            a = a[a[:, 0] > 0]
             if len(a) >= 4:
-                a = a[(a[:, 0] > 0)]
                 return a[:, 0], a[:, 1], "ваш файл"
             st.sidebar.error("Не вдалося прочитати ≥ 4 точок")
     T, C = default_data()
@@ -95,14 +96,16 @@ def page_lsq(T, C, src):
     if src.startswith("Table II"):
         Bo, dBo, eo = ORIGIN[tmax2]
         d = B1 - Bo
-        (st.error if abs(d) > 1e-5 else st.success)(f"Origin: B = {Bo}, ΔB = {dBo:.2e}, ε = {eo} %. Різниця Python − Origin = {d:+.1e}" + ("  ← розбіжність!" if abs(d) > 1e-5 else "  (збіг у межах запису Origin)"))
-    fig, ax = plt.subplots(1, 2, figsize=(11, 3.5))
+        (st.error if abs(d) > 5e-6 else st.success)(f"Origin: B = {Bo}, ΔB = {dBo:.2e}, ε = {eo} %. Різниця Python − Origin = {d:+.1e}" + ("  ← розбіжність!" if abs(d) > 5e-6 else "  (збіг у межах запису Origin)"))
+    table = src.startswith("Table II")
+    fig, ax = plt.subplots(1, 2 if table else 1, figsize=(11 if table else 5.5, 3.5), squeeze=False)
+    ax = ax[0]
     ax[0].plot(t**2, c / t, "o")
     xx = np.linspace(0, t.max() ** 2, 50)
     ax[0].plot(xx, B1 * xx)
     ax[0].set_xlabel("$T^2$")
     ax[0].set_ylabel("$C/T$")
-    if src.startswith("Table II"):
+    if table:
         ks = sorted(ORIGIN)
         ax[1].plot(ks, [ORIGIN[k][0] * 1e3 for k in ks], "s--", label="Origin")
         ax[1].plot(ks, [nn.lsq_B(T[T**2 <= k + 1e-9], C[T**2 <= k + 1e-9])[0] * 1e3 for k in ks], "o-", label="Python")
