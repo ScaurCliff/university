@@ -11,44 +11,62 @@ def load_table(path):
 
 def debye_f(x):
     x = np.asarray(x, dtype=float)
-    x = np.where(x < 1e-8, 1e-8, x)
-    return x**4 * np.exp(-x) / np.expm1(-x) ** 2
+    x = np.maximum(x, 1e-8)
+    top = x**4 * np.exp(-x)
+    bottom = np.expm1(-x) ** 2
+    return top / bottom
 
 
 def trapezoid(f, a, b, n):
+    h = (b - a) / n
     x = np.linspace(a, b, n + 1)
     y = f(x)
-    h = (b - a) / n
-    return h * (0.5 * y[0] + y[1:-1].sum() + 0.5 * y[-1])
+    ends = 0.5 * y[0] + 0.5 * y[-1]
+    middle = y[1:-1].sum()
+    return h * (ends + middle)
 
 
 def simpson(f, a, b, n):
-    if n % 2:
-        n += 1
+    if n % 2 == 1:
+        n = n + 1
+    h = (b - a) / n
     x = np.linspace(a, b, n + 1)
     y = f(x)
-    h = (b - a) / n
-    return h / 3.0 * (y[0] + y[-1] + 4.0 * y[1:-1:2].sum() + 2.0 * y[2:-1:2].sum())
+    ends = y[0] + y[-1]
+    odd = y[1:-1:2].sum()
+    even = y[2:-1:2].sum()
+    return h / 3 * (ends + 4 * odd + 2 * even)
+
+
+def legendre(n, z):
+    p = 1.0
+    p_prev = 0.0
+    for j in range(1, n + 1):
+        p_old = p_prev
+        p_prev = p
+        p = ((2 * j - 1) * z * p_prev - (j - 1) * p_old) / j
+    derivative = n * (z * p - p_prev) / (z * z - 1)
+    return p, derivative
 
 
 def gauleg(n, x1=-1.0, x2=1.0, eps=3e-14):
-    m = (n + 1) // 2
-    xm, xl = 0.5 * (x2 + x1), 0.5 * (x2 - x1)
-    x, w = np.zeros(n), np.zeros(n)
-    for i in range(m):
+    center = (x2 + x1) / 2
+    half = (x2 - x1) / 2
+    x = np.zeros(n)
+    w = np.zeros(n)
+    for i in range((n + 1) // 2):
         z = np.cos(np.pi * (i + 0.75) / (n + 0.5))
         while True:
-            p1, p2 = 1.0, 0.0
-            for j in range(1, n + 1):
-                p3, p2 = p2, p1
-                p1 = ((2.0 * j - 1.0) * z * p2 - (j - 1.0) * p3) / j
-            pp = n * (z * p1 - p2) / (z * z - 1.0)
-            z1 = z
-            z = z1 - p1 / pp
-            if abs(z - z1) < eps:
+            p, derivative = legendre(n, z)
+            z_old = z
+            z = z_old - p / derivative
+            if abs(z - z_old) < eps:
                 break
-        x[i], x[n - 1 - i] = xm - xl * z, xm + xl * z
-        w[i] = w[n - 1 - i] = 2.0 * xl / ((1.0 - z * z) * pp * pp)
+        weight = 2 * half / ((1 - z * z) * derivative * derivative)
+        x[i] = center - half * z
+        x[n - 1 - i] = center + half * z
+        w[i] = weight
+        w[n - 1 - i] = weight
     return x, w
 
 
@@ -64,32 +82,48 @@ def richardson_error(I_h, I_2h, order):
 def debye_integral(xm, method="simpson", n=None):
     xm = min(xm, 60.0)
     if method == "simpson":
-        return simpson(debye_f, 0.0, xm, n or max(200, 2 * int(10 * xm)))
-    if method == "trapezoid":
-        return trapezoid(debye_f, 0.0, xm, n or max(200, 2 * int(10 * xm)))
-    return gauss_legendre(debye_f, 0.0, xm, n or 64)
+        rule = simpson
+    elif method == "trapezoid":
+        rule = trapezoid
+    else:
+        rule = gauss_legendre
+    if not n:
+        if rule == gauss_legendre:
+            n = 64
+        else:
+            n = max(200, 2 * int(10 * xm))
+    return rule(debye_f, 0.0, xm, n)
 
 
 def cv_debye(T, theta, method="simpson", n=None):
-    return 9.0 * R * (T / theta) ** 3 * debye_integral(theta / T, method, n)
+    integral = debye_integral(theta / T, method, n)
+    return 9 * R * (T / theta) ** 3 * integral
 
 
 def lsq_B(T, C):
-    x, y = T**2, C / T
-    B = (x * y).sum() / (x * x).sum()
-    dB = np.sqrt(((y - B * x) ** 2).sum() / ((len(x) - 1) * (x * x).sum()))
+    x = T**2
+    y = C / T
+    sum_xy = (x * y).sum()
+    sum_xx = (x * x).sum()
+    B = sum_xy / sum_xx
+    residuals = y - B * x
+    dB = np.sqrt((residuals**2).sum() / ((len(x) - 1) * sum_xx))
     return B, dB
 
 
 def lsq_normal_equations(T, C):
     A = (T**2).reshape(-1, 1)
     y = C / T
-    alpha, beta = A.T @ A, A.T @ y
+    alpha = A.T @ A
+    beta = A.T @ y
     a = np.linalg.solve(alpha, beta)
-    s2 = ((y - A @ a) ** 2).sum() / (len(y) - A.shape[1])
-    cov = s2 * np.linalg.inv(alpha)
-    return float(a[0]), float(np.sqrt(cov[0, 0]))
+    residuals = y - A @ a
+    variance = (residuals**2).sum() / (len(y) - 1)
+    covariance = variance * np.linalg.inv(alpha)
+    B = float(a[0])
+    dB = float(np.sqrt(covariance[0, 0]))
+    return B, dB
 
 
 def theta_from_B(B):
-    return (K3 / B) ** (1.0 / 3.0)
+    return (K3 / B) ** (1 / 3)
