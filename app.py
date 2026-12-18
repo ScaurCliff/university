@@ -10,7 +10,7 @@ st.set_page_config(page_title="Теплоємність Ne: чисельні м�
 ORIGIN = {144: (0.00466, 1.74e-4, 3.74), 100: (0.00513, 8.68e-5, 1.69), 81: (0.00531, 6.20e-5, 1.17), 64: (0.00540, 6.87e-5, 1.27),
           49: (0.00539, 1.01e-4, 1.88), 36: (0.00524, 1.30e-4, 2.48), 25: (0.00497, 1.33e-4, 2.68), 16: (0.00465, 1.01e-4, 2.16),
           9: (0.00408, 1.98e-5, 0.48), 4: (0.00422, 1.41e-5, 0.33)}
-SECTIONS = ["Про застосунок", "1. МНК: B в Origin і Python", "2. Інтеграл Дебая: три способи"]
+SECTIONS = ["1. Інтеграл Дебая: три способи", "2. МНК: B в Origin і Python", "Про застосунок"]
 
 
 def add_line_hover(fig):
@@ -37,10 +37,10 @@ def add_line_hover(fig):
 def show(fig):
     add_line_hover(fig)
     has_title = bool(fig.layout.title.text)
-    fig.update_layout(margin=dict(l=10, r=10, t=85 if has_title else 50, b=10), hovermode="closest", hoverdistance=40,
+    fig.update_layout(margin=dict(l=10, r=10, t=60 if has_title else 40, b=10), hovermode="closest", hoverdistance=40,
                       legend=dict(orientation="h", x=0, xanchor="left", y=1.03, yanchor="bottom"))
     if has_title:
-        fig.update_layout(title=dict(y=0.97, yanchor="top"))
+        fig.update_layout(title=dict(y=0.98, yanchor="top"))
     try:
         st.plotly_chart(fig, width="stretch")
     except TypeError:
@@ -149,7 +149,7 @@ def compare_traces(T, C):
 
 
 def page_lsq(T, C, src):
-    st.header("1. МНК: коефіцієнт $B$ в Origin і Python")
+    st.header("2. МНК: коефіцієнт $B$ в Origin і Python")
     st.latex(r"\frac{C}{T}=BT^2,\quad B=\frac{\sum x_iy_i}{\sum x_i^2},\quad \Delta B=\sqrt{\frac{\sum(y_i-Bx_i)^2}{(N-1)\sum x_i^2}},\quad \Theta=\left(\frac{1943{,}8}{B}\right)^{1/3}")
     st.caption("x = T², y = C/T, вільний член = 0, без ваг.")
     tmax2 = st.select_slider("Верхня межа інтервалу T², К²", sorted(ORIGIN), value=64)
@@ -189,7 +189,7 @@ def page_lsq(T, C, src):
 
 
 def page_int(T, C, src):
-    st.header("2. Інтеграл Дебая: три способи інтегрування")
+    st.header("1. Інтеграл Дебая: три способи інтегрування")
     st.latex(r"C_V=9R\left(\frac{T}{\Theta}\right)^3\int_0^{\Theta/T}\frac{x^4e^x}{(e^x-1)^2}\,dx")
     st.caption("Методи: трапеції, Сімпсон, Гаус–Лежандр. Еталон: scipy.integrate.quad.")
     c1, c2 = st.columns(2)
@@ -249,11 +249,11 @@ def main():
     page = st.sidebar.radio("Розділ", SECTIONS, label_visibility="collapsed")
     T, C, src = get_data()
     if page == SECTIONS[0]:
-        page_about(T, C, src)
+        page_int(T, C, src)
     elif page == SECTIONS[1]:
         page_lsq(T, C, src)
     else:
-        page_int(T, C, src)
+        page_about(T, C, src)
 
 
 main()
