@@ -3,7 +3,6 @@ import numpy as np
 import streamlit as st
 import plotly.graph_objects as go
 from scipy.integrate import quad
-from scipy.optimize import curve_fit
 import ne_numerics as nn
 
 st.set_page_config(page_title="Теплоємність Ne: чисельні методи", page_icon="🧊", layout="wide")
@@ -37,8 +36,11 @@ def add_line_hover(fig):
 
 def show(fig):
     add_line_hover(fig)
-    fig.update_layout(margin=dict(l=10, r=10, t=30, b=10), hovermode="closest", hoverdistance=40,
-                      legend=dict(orientation="h", y=1.12))
+    has_title = bool(fig.layout.title.text)
+    fig.update_layout(margin=dict(l=10, r=10, t=85 if has_title else 50, b=10), hovermode="closest", hoverdistance=40,
+                      legend=dict(orientation="h", x=0, xanchor="left", y=1.03, yanchor="bottom"))
+    if has_title:
+        fig.update_layout(title=dict(y=0.97, yanchor="top"))
     try:
         st.plotly_chart(fig, width="stretch")
     except TypeError:
@@ -128,10 +130,6 @@ SciPy використовується лише для перевірки.
     show(fig)
 
 
-def line(x, B):
-    return B * x
-
-
 def fit_traces(x, y, B):
     xx = np.linspace(0, x.max(), 50)
     return [scatter(x, y, "дані"), scatter(xx, B * xx, "фіт", mode="lines")]
@@ -161,18 +159,8 @@ def page_lsq(T, C, src):
         st.warning("Потрібно ≥ 2 точки")
         return
     B1, dB1 = nn.lsq_B(t, c)
-    B2, dB2 = nn.lsq_normal_equations(t, c)
     x = t**2
     y = c / t
-    B3 = np.linalg.lstsq(x.reshape(-1, 1), y, rcond=None)[0][0]
-    p, cov = curve_fit(line, x, y, p0=[0.005])
-    B4 = p[0]
-    dB4 = float(np.sqrt(cov[0, 0]))
-    st.dataframe({
-        "Спосіб": ["пряма формула", "нормальні рівняння", "numpy.linalg.lstsq", "scipy curve_fit"],
-        "B": [B1, B2, B3, B4],
-        "ΔB": [dB1, dB2, np.nan, dB4],
-    })
     cc = st.columns(4)
     cc[0].metric("N точок", int(m.sum()))
     cc[1].metric("B (Python)", f"{B1:.6f}")

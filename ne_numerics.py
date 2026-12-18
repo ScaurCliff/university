@@ -111,19 +111,5 @@ def lsq_B(T, C):
     return B, dB
 
 
-def lsq_normal_equations(T, C):
-    A = (T**2).reshape(-1, 1)
-    y = C / T
-    alpha = A.T @ A
-    beta = A.T @ y
-    a = np.linalg.solve(alpha, beta)
-    residuals = y - A @ a
-    variance = (residuals**2).sum() / (len(y) - 1)
-    covariance = variance * np.linalg.inv(alpha)
-    B = float(a[0])
-    dB = float(np.sqrt(covariance[0, 0]))
-    return B, dB
-
-
 def theta_from_B(B):
     return (K3 / B) ** (1 / 3)
