@@ -197,7 +197,7 @@ def page_int(T, C, src):
     st.dataframe(rows, hide_index=True, column_config={k: st.column_config.NumberColumn(format="%.2e") for k in list(rows)[1:]})
 
     st.subheader("Відносна похибка інтеграла при 33 вузлах для температур експерименту")
-    theta = st.number_input("Θ, К", 10.0, 200.0, 77.0, 1.0)
+    theta = st.slider("Θ, К", 10.0, 200.0, 77.0, 0.5)
     rows = {"T, К": [], "Θ/T": [], "Трапеції": [], "Сімпсон": [], "Гаус–Лежандр": []}
     for Tk in [1.0, 2.0, 5.0, 10.0, 20.0, 37.3]:
         x_m = min(theta / Tk, 60.0)
