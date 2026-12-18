@@ -75,7 +75,7 @@ def gauss_legendre(f, a, b, n):
     return float(np.sum(w * f(x)))
 
 
-def richardson_error(I_h, I_2h, order):
+def runge_error(I_h, I_2h, order):
     return abs(I_2h - I_h) / (2**order - 1)
 
 

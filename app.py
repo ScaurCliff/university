@@ -189,7 +189,7 @@ def show_runge(name, rule, order, xm, n, ref):
     I_h = rule(nn.debye_f, 0, xm, 2 * n)
     I_2h = rule(nn.debye_f, 0, xm, n)
     error = abs(I_h - ref)
-    estimate = nn.richardson_error(I_h, I_2h, order)
+    estimate = nn.runge_error(I_h, I_2h, order)
     st.write(f"{name}: фактична похибка {error:.2e}; оцінка за Рунге |I₂ₕ−Iₕ|/{2**order - 1} = {estimate:.2e}")
 
 
