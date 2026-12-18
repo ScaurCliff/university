@@ -207,8 +207,8 @@ def page_int(T, C, src):
     c1, c2 = st.columns(2)
     theta = c1.slider("Θ, К", 10.0, 200.0, 77.0, 0.5)
     Tk = c2.select_slider("T, К", [1.0, 2.0, 5.0, 10.0, 20.0, 37.3], value=5.0)
-    xm = min(theta / Tk, 60.0)
-    st.write(f"Верхня межа x_m = Θ/T = {theta / Tk:.2f}" + (" (обмежено до 60)" if theta / Tk > 60 else ""))
+    xm = theta / Tk
+    st.write(f"Верхня межа x_m = Θ/T = {xm:.2f}")
     ref = quad(nn.debye_f, 0, xm, epsabs=1e-14, epsrel=1e-14, limit=500)[0]
     points = [5, 9, 17, 33, 65, 129, 257]
     trap_errors = []
