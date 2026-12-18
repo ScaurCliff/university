@@ -10,7 +10,7 @@ st.set_page_config(page_title="Теплоємність Ne: чисельні м�
 ORIGIN = {144: (0.00466, 1.74e-4, 3.74), 100: (0.00513, 8.68e-5, 1.69), 81: (0.00531, 6.20e-5, 1.17), 64: (0.00540, 6.87e-5, 1.27),
           49: (0.00539, 1.01e-4, 1.88), 36: (0.00524, 1.30e-4, 2.48), 25: (0.00497, 1.33e-4, 2.68), 16: (0.00465, 1.01e-4, 2.16),
           9: (0.00408, 1.98e-5, 0.48), 4: (0.00422, 1.41e-5, 0.33)}
-SECTIONS = ["1. Інтеграл Дебая: три способи", "2. МНК: B в Origin і Python", "Про застосунок"]
+SECTIONS = ["Про застосунок", "1. Інтеграл Дебая: три способи", "2. МНК: B в Origin і Python"]
 
 
 def add_line_hover(fig):
@@ -249,11 +249,11 @@ def main():
     page = st.sidebar.radio("Розділ", SECTIONS, label_visibility="collapsed")
     T, C, src = get_data()
     if page == SECTIONS[0]:
-        page_int(T, C, src)
-    elif page == SECTIONS[1]:
-        page_lsq(T, C, src)
-    else:
         page_about(T, C, src)
+    elif page == SECTIONS[1]:
+        page_int(T, C, src)
+    else:
+        page_lsq(T, C, src)
 
 
 main()
