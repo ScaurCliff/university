@@ -1,15 +1,12 @@
 import re
 import numpy as np
 import streamlit as st
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
+import plotly.graph_objects as go
 from scipy.integrate import quad
 from scipy.optimize import curve_fit
 import ne_numerics as nn
 
 st.set_page_config(page_title="Теплоємність Ne: чисельні методи", page_icon="🧊", layout="wide")
-plt.rcParams.update({"font.size": 10, "figure.dpi": 110})
 
 ORIGIN = {144: (0.00466, 1.74e-4, 3.74), 100: (0.00513, 8.68e-5, 1.69), 81: (0.00531, 6.20e-5, 1.17), 64: (0.00540, 6.87e-5, 1.27),
           49: (0.00539, 1.01e-4, 1.88), 36: (0.00524, 1.30e-4, 2.48), 25: (0.00497, 1.33e-4, 2.68), 16: (0.00465, 1.01e-4, 2.16),
@@ -18,8 +15,19 @@ SECTIONS = ["Про застосунок", "1. МНК: B в Origin і Python", "
 
 
 def show(fig):
-    st.pyplot(fig, clear_figure=True)
-    plt.close(fig)
+    fig.update_layout(margin=dict(l=10, r=10, t=30, b=10), hovermode="closest", legend=dict(orientation="h", y=1.12))
+    try:
+        st.plotly_chart(fig, width="stretch")
+    except TypeError:
+        st.plotly_chart(fig, use_container_width=True)
+
+
+HOVER = "x = %{x:.6g}<br>y = %{y:.6g}<extra>%{fullData.name}</extra>"
+
+
+def scatter(x, y, name, mode="markers", dash=None, symbol="circle"):
+    return go.Scatter(x=x, y=y, mode=mode, name=name, hovertemplate=HOVER,
+                      line=dict(dash=dash) if dash else None, marker=dict(symbol=symbol, size=7))
 
 
 @st.cache_data
@@ -75,10 +83,8 @@ SciPy використовується лише для перевірки.
 | 2 | Інтеграл Дебая: трапеції, Сімпсон, Гаус–Лежандр |
 """)
     st.write(f"Зараз: **{src}**, {len(T)} точок, T = {T.min():g}…{T.max():g} К.")
-    fig, ax = plt.subplots(figsize=(5.5, 3))
-    ax.plot(T**2, C / T, "o", ms=4)
-    ax.set_xlabel("$T^2$, К²")
-    ax.set_ylabel("$C/T$")
+    fig = go.Figure(scatter(T**2, C / T, "дані"))
+    fig.update_layout(xaxis_title="T², К²", yaxis_title="C/T", height=350, showlegend=False)
     show(fig)
 
 
@@ -86,15 +92,12 @@ def line(x, B):
     return B * x
 
 
-def plot_fit(ax, x, y, B):
+def fit_traces(x, y, B):
     xx = np.linspace(0, x.max(), 50)
-    ax.plot(x, y, "o")
-    ax.plot(xx, B * xx)
-    ax.set_xlabel("$T^2$")
-    ax.set_ylabel("$C/T$")
+    return [scatter(x, y, "дані"), scatter(xx, B * xx, "фіт", mode="lines")]
 
 
-def plot_compare(ax, T, C):
+def compare_traces(T, C):
     limits = sorted(ORIGIN)
     origin = []
     python = []
@@ -103,11 +106,8 @@ def plot_compare(ax, T, C):
         B, dB = nn.lsq_B(T[m], C[m])
         origin.append(ORIGIN[limit][0] * 1e3)
         python.append(B * 1e3)
-    ax.plot(limits, origin, "s--", label="Origin")
-    ax.plot(limits, python, "o-", label="Python")
-    ax.set_xlabel("верхня межа $T^2$")
-    ax.set_ylabel("$B\\cdot10^3$")
-    ax.legend()
+    return [scatter(limits, origin, "Origin", mode="lines+markers", dash="dash", symbol="square"),
+            scatter(limits, python, "Python", mode="lines+markers")]
 
 
 def page_lsq(T, C, src):
@@ -146,14 +146,18 @@ def page_lsq(T, C, src):
             st.error(text + "  ← розбіжність!")
         else:
             st.success(text + "  (збіг у межах запису Origin)")
+    f1 = go.Figure(fit_traces(x, y, B1))
+    f1.update_layout(xaxis_title="T²", yaxis_title="C/T", title="Апроксимація", height=360)
     if src.startswith("Table II"):
-        fig, (left, right) = plt.subplots(1, 2, figsize=(11, 3.5))
-        plot_fit(left, x, y, B1)
-        plot_compare(right, T, C)
+        c1, c2 = st.columns(2)
+        with c1:
+            show(f1)
+        with c2:
+            f2 = go.Figure(compare_traces(T, C))
+            f2.update_layout(xaxis_title="верхня межа T²", yaxis_title="B·10³", title="Origin і Python", height=360)
+            show(f2)
     else:
-        fig, left = plt.subplots(figsize=(5.5, 3.5))
-        plot_fit(left, x, y, B1)
-    show(fig)
+        show(f1)
 
 
 def page_int(T, C, src):
@@ -172,25 +176,40 @@ def page_int(T, C, src):
         gauss_errors.append(abs(nn.gauss_legendre(nn.debye_f, 0, xm, Nf) - ref))
     st.write(f"Еталонне значення інтеграла: {ref:.12f}")
     st.dataframe({"N_f": points, "трапеції": trap_errors, "Сімпсон": simp_errors, "Гаус–Лежандр": gauss_errors})
-    fig, ax = plt.subplots(figsize=(6.5, 3.6))
-    ax.loglog(points, np.maximum(trap_errors, 1e-17), "o-", label="трапеції")
-    ax.loglog(points, np.maximum(simp_errors, 1e-17), "o-", label="Сімпсон")
-    ax.loglog(points, np.maximum(gauss_errors, 1e-17), "o-", label="Гаус–Лежандр")
-    ax.set_xlabel("число обчислень функції $N_f$")
-    ax.set_ylabel("|I − I_еталон|")
-    ax.legend()
+    fig = go.Figure([scatter(points, np.maximum(trap_errors, 1e-17), "трапеції", "lines+markers"),
+                     scatter(points, np.maximum(simp_errors, 1e-17), "Сімпсон", "lines+markers"),
+                     scatter(points, np.maximum(gauss_errors, 1e-17), "Гаус–Лежандр", "lines+markers")])
+    fig.update_layout(xaxis_title="число обчислень функції N_f", yaxis_title="|I − I_еталон|", height=380)
+    fig.update_xaxes(type="log")
+    fig.update_yaxes(type="log", exponentformat="power")
     show(fig)
-    n = st.select_slider("Крок для оцінки Рунге: n", [16, 32, 64, 128, 256], value=64)
-    show_runge("трапеції", nn.trapezoid, 2, xm, n, ref)
-    show_runge("Сімпсон", nn.simpson, 4, xm, n, ref)
+    st.subheader("Фактична похибка та оцінка за правилом Рунге")
+    st.caption("n — кількість підінтервалів дрібного кроку; оцінка = |I₂ₕ − Iₕ| / (2^p − 1), p = 2 (трапеції), 4 (Сімпсон).")
+    rows = {"n (дрібний крок)": [], "Трапеції: фактична": [], "Трапеції: оцінка Рунге": [],
+            "Сімпсон: фактична": [], "Сімпсон: оцінка Рунге": []}
+    for n in [32, 64, 128, 256]:
+        rows["n (дрібний крок)"].append(n)
+        for name, rule, order in [("Трапеції", nn.trapezoid, 2), ("Сімпсон", nn.simpson, 4)]:
+            I_h = rule(nn.debye_f, 0, xm, n)
+            I_2h = rule(nn.debye_f, 0, xm, n // 2)
+            rows[name + ": фактична"].append(abs(I_h - ref))
+            rows[name + ": оцінка Рунге"].append(nn.runge_error(I_h, I_2h, order))
+    st.dataframe(rows, hide_index=True, column_config={k: st.column_config.NumberColumn(format="%.2e") for k in list(rows)[1:]})
 
-
-def show_runge(name, rule, order, xm, n, ref):
-    I_h = rule(nn.debye_f, 0, xm, 2 * n)
-    I_2h = rule(nn.debye_f, 0, xm, n)
-    error = abs(I_h - ref)
-    estimate = nn.runge_error(I_h, I_2h, order)
-    st.write(f"{name}: фактична похибка {error:.2e}; оцінка за Рунге |I₂ₕ−Iₕ|/{2**order - 1} = {estimate:.2e}")
+    st.subheader("Відносна похибка інтеграла при 33 вузлах для температур експерименту")
+    theta = st.number_input("Θ, К", 10.0, 200.0, 77.0, 1.0)
+    rows = {"T, К": [], "Θ/T": [], "Трапеції": [], "Сімпсон": [], "Гаус–Лежандр": []}
+    for Tk in [1.0, 2.0, 5.0, 10.0, 20.0, 37.3]:
+        x_m = min(theta / Tk, 60.0)
+        r = quad(nn.debye_f, 0, x_m, epsabs=1e-14, epsrel=1e-14, limit=500)[0]
+        rows["T, К"].append(Tk)
+        rows["Θ/T"].append(theta / Tk)
+        rows["Трапеції"].append(abs(nn.trapezoid(nn.debye_f, 0, x_m, 32) - r) / r)
+        rows["Сімпсон"].append(abs(nn.simpson(nn.debye_f, 0, x_m, 32) - r) / r)
+        rows["Гаус–Лежандр"].append(abs(nn.gauss_legendre(nn.debye_f, 0, x_m, 33) - r) / r)
+    cfg = {k: st.column_config.NumberColumn(format="%.1e") for k in ["Трапеції", "Сімпсон", "Гаус–Лежандр"]}
+    cfg["Θ/T"] = st.column_config.NumberColumn(format="%.1f")
+    st.dataframe(rows, hide_index=True, column_config=cfg)
 
 
 def main():
