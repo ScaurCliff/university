@@ -14,8 +14,31 @@ ORIGIN = {144: (0.00466, 1.74e-4, 3.74), 100: (0.00513, 8.68e-5, 1.69), 81: (0.0
 SECTIONS = ["Про застосунок", "1. МНК: B в Origin і Python", "2. Інтеграл Дебая: три способи"]
 
 
+def add_line_hover(fig):
+    """Невидимі густі точки на лініях, щоб підказка працювала на всій лінії (≈ значення)."""
+    xlog = fig.layout.xaxis.type == "log"
+    ylog = fig.layout.yaxis.type == "log"
+    extra = []
+    for tr in fig.data:
+        if tr.mode is None or "lines" not in tr.mode or len(tr.x) < 2:
+            continue
+        x = np.asarray(tr.x, dtype=float)
+        y = np.asarray(tr.y, dtype=float)
+        u = np.log10(x) if xlog else x
+        v = np.log10(y) if ylog else y
+        uu = np.linspace(u.min(), u.max(), 300)
+        vv = np.interp(uu, u, v)
+        xx = 10**uu if xlog else uu
+        yy = 10**vv if ylog else vv
+        extra.append(go.Scatter(x=xx, y=yy, mode="markers", marker=dict(size=14, opacity=0), showlegend=False,
+                                name=tr.name, hovertemplate="x ≈ %{x:.4g}<br>y ≈ %{y:.4g}<extra>%{fullData.name}</extra>"))
+    fig.add_traces(extra)
+
+
 def show(fig):
-    fig.update_layout(margin=dict(l=10, r=10, t=30, b=10), hovermode="closest", legend=dict(orientation="h", y=1.12))
+    add_line_hover(fig)
+    fig.update_layout(margin=dict(l=10, r=10, t=30, b=10), hovermode="closest", hoverdistance=40,
+                      legend=dict(orientation="h", y=1.12))
     try:
         st.plotly_chart(fig, width="stretch")
     except TypeError:
@@ -184,7 +207,8 @@ def page_int(T, C, src):
                      scatter(points, np.maximum(simp_errors, 1e-17), "Сімпсон", "lines+markers"),
                      scatter(points, np.maximum(gauss_errors, 1e-17), "Гаус–Лежандр", "lines+markers")])
     fig.update_layout(xaxis_title="число обчислень функції N_f", yaxis_title="|I − I_еталон|", height=380)
-    fig.update_xaxes(type="log")
+    fig.update_xaxes(type="log", tickmode="array", tickvals=points, ticktext=[str(p) for p in points],
+                     minor=dict(showgrid=False, ticks=""))
     fig.update_yaxes(type="log", exponentformat="power")
     show(fig)
     st.subheader("Фактична похибка та оцінка за правилом Рунге")
