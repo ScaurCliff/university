@@ -164,7 +164,11 @@ def page_int(T, C, src):
     st.header("2. Інтеграл Дебая: три способи інтегрування")
     st.latex(r"C_V=9R\left(\frac{T}{\Theta}\right)^3\int_0^{\Theta/T}\frac{x^4e^x}{(e^x-1)^2}\,dx")
     st.caption("Методи: трапеції, Сімпсон, Гаус–Лежандр. Еталон: scipy.integrate.quad.")
-    xm = st.slider("Верхня межа x_m = Θ/T", 2.0, 75.0, 15.0, 0.5)
+    c1, c2 = st.columns(2)
+    theta = c1.slider("Θ, К", 10.0, 200.0, 77.0, 0.5)
+    Tk = c2.select_slider("T, К", [1.0, 2.0, 5.0, 10.0, 20.0, 37.3], value=5.0)
+    xm = min(theta / Tk, 60.0)
+    st.write(f"Верхня межа x_m = Θ/T = {theta / Tk:.2f}" + (" (обмежено до 60)" if theta / Tk > 60 else ""))
     ref = quad(nn.debye_f, 0, xm, epsabs=1e-14, epsrel=1e-14, limit=500)[0]
     points = [5, 9, 17, 33, 65, 129, 257]
     trap_errors = []
@@ -197,7 +201,7 @@ def page_int(T, C, src):
     st.dataframe(rows, hide_index=True, column_config={k: st.column_config.NumberColumn(format="%.2e") for k in list(rows)[1:]})
 
     st.subheader("Відносна похибка інтеграла при 33 вузлах для температур експерименту")
-    theta = st.slider("Θ, К", 10.0, 200.0, 77.0, 0.5)
+    st.caption(f"Θ = {theta:g} К береться з повзунка вище.")
     rows = {"T, К": [], "Θ/T": [], "Трапеції": [], "Сімпсон": [], "Гаус–Лежандр": []}
     for Tk in [1.0, 2.0, 5.0, 10.0, 20.0, 37.3]:
         x_m = min(theta / Tk, 60.0)
