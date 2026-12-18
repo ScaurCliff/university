@@ -45,6 +45,23 @@ def show(fig):
         st.plotly_chart(fig, use_container_width=True)
 
 
+SUP = str.maketrans("0123456789-", "⁰¹²³⁴⁵⁶⁷⁸⁹⁻")
+
+
+def sci(v, d=2):
+    """3,25·10⁻⁶ як у курсовій."""
+    if v is None or v != v:
+        return ""
+    if v == 0:
+        return "0"
+    m, e = f"{v:.{d}e}".split("e")
+    return f"{m.replace('.', ',')}·10{str(int(e)).translate(SUP)}"
+
+
+def sci_cols(rows, skip=1, d=2):
+    return {k: ([sci(v, d) for v in vals] if i >= skip else vals) for i, (k, vals) in enumerate(rows.items())}
+
+
 HOVER = "x = %{x:.6g}<br>y = %{y:.6g}<extra>%{fullData.name}</extra>"
 
 
@@ -202,7 +219,7 @@ def page_int(T, C, src):
         simp_errors.append(abs(nn.simpson(nn.debye_f, 0, xm, Nf - 1) - ref))
         gauss_errors.append(abs(nn.gauss_legendre(nn.debye_f, 0, xm, Nf) - ref))
     st.write(f"Еталонне значення інтеграла: {ref:.12f}")
-    st.dataframe({"N_f": points, "трапеції": trap_errors, "Сімпсон": simp_errors, "Гаус–Лежандр": gauss_errors})
+    st.dataframe(sci_cols({"N_f": points, "трапеції": trap_errors, "Сімпсон": simp_errors, "Гаус–Лежандр": gauss_errors}), hide_index=True)
     fig = go.Figure([scatter(points, np.maximum(trap_errors, 1e-17), "трапеції", "lines+markers"),
                      scatter(points, np.maximum(simp_errors, 1e-17), "Сімпсон", "lines+markers"),
                      scatter(points, np.maximum(gauss_errors, 1e-17), "Гаус–Лежандр", "lines+markers")])
@@ -222,7 +239,7 @@ def page_int(T, C, src):
             I_2h = rule(nn.debye_f, 0, xm, n // 2)
             rows[name + ": фактична"].append(abs(I_h - ref))
             rows[name + ": оцінка Рунге"].append(nn.runge_error(I_h, I_2h, order))
-    st.dataframe(rows, hide_index=True, column_config={k: st.column_config.NumberColumn(format="%.2e") for k in list(rows)[1:]})
+    st.dataframe(sci_cols(rows), hide_index=True)
 
     st.subheader("Відносна похибка інтеграла при 33 вузлах для температур експерименту")
     st.caption(f"Θ = {theta:g} К береться з повзунка вище.")
@@ -235,9 +252,8 @@ def page_int(T, C, src):
         rows["Трапеції"].append(abs(nn.trapezoid(nn.debye_f, 0, x_m, 32) - r) / r)
         rows["Сімпсон"].append(abs(nn.simpson(nn.debye_f, 0, x_m, 32) - r) / r)
         rows["Гаус–Лежандр"].append(abs(nn.gauss_legendre(nn.debye_f, 0, x_m, 33) - r) / r)
-    cfg = {k: st.column_config.NumberColumn(format="%.1e") for k in ["Трапеції", "Сімпсон", "Гаус–Лежандр"]}
-    cfg["Θ/T"] = st.column_config.NumberColumn(format="%.1f")
-    st.dataframe(rows, hide_index=True, column_config=cfg)
+    rows["Θ/T"] = [f"{v:.1f}".replace(".", ",") for v in rows["Θ/T"]]
+    st.dataframe(sci_cols(rows, skip=2, d=1), hide_index=True)
 
 
 def main():
